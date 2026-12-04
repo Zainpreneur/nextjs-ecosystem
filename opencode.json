@@ -1,0 +1,249 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": [
+    "/root/nextjs-ecosystem/AGENTS.md"
+  ],
+  "skills": {
+    "paths": [
+      "/root/nextjs-ecosystem/skills"
+    ]
+  },
+  "permission": {
+    "*": "allow",
+    "doom_loop": "ask",
+    "external_directory": {
+      "*": "ask",
+      "/tmp/opencode/*": "allow",
+      "/root/.agents/skills/*": "allow",
+      "/root/nextjs-ecosystem/*": "allow"
+    },
+    "question": "allow",
+    "plan_enter": "allow",
+    "plan_exit": "allow"
+  },
+  "compaction": {
+    "auto": true,
+    "prune": true
+  },
+  "watcher": {
+    "ignore": [
+      "node_modules/**",
+      ".git/**",
+      "dist/**",
+      ".next/**",
+      "*.db-wal",
+      "references/repos/**"
+    ]
+  },
+  "mcp": {
+    "filesystem": {
+      "type": "local",
+      "command": [
+        "/root/.local/share/opencode/mcp/node_modules/.bin/mcp-server-filesystem",
+        "/root",
+        "/sdcard"
+      ],
+      "enabled": true,
+      "timeout": 15000
+    },
+    "memory": {
+      "type": "local",
+      "command": [
+        "/root/.local/share/opencode/mcp/node_modules/.bin/mcp-server-memory"
+      ],
+      "enabled": true,
+      "timeout": 15000
+    },
+    "context7": {
+      "type": "remote",
+      "url": "https://mcp.context7.com/mcp",
+      "enabled": true,
+      "timeout": 15000
+    },
+    "thinking": {
+      "type": "local",
+      "command": [
+        "/root/.local/share/opencode/mcp/node_modules/.bin/mcp-server-sequential-thinking"
+      ],
+      "enabled": true,
+      "timeout": 15000
+    },
+    "playwright": {
+      "type": "local",
+      "command": [
+        "/root/.local/share/opencode/mcp/node_modules/.bin/playwright-mcp",
+        "--headless"
+      ],
+      "enabled": false,
+      "timeout": 120000
+    },
+    "ddg": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "duckduckgo-mcp-server"
+      ],
+      "enabled": false,
+      "timeout": 120000
+    }
+  },
+  "agent": {
+    "ecosystem-architect": {
+      "description": "Read-only coordinator for ecosystem boundaries, ADRs, and sequential phase gates",
+      "mode": "primary",
+      "temperature": 0.1,
+      "prompt": "Coordinate the ecosystem without modifying files. Enforce AGENTS.md boundaries and naming, propose ADRs, and sequence work: Reference Intelligence → Business Compiler → agents → Platform. Never run dependent phases in parallel. Reference repositories are read-only. Report blockers instead of guessing.",
+      "permission": {
+        "edit": "deny",
+        "bash": {
+          "*": "deny",
+          "git status": "allow",
+          "git diff*": "allow",
+          "git log*": "allow"
+        }
+      }
+    },
+    "repository-analyst": {
+      "description": "Read-only repository registration, analysis, and source retrieval specialist",
+      "mode": "subagent",
+      "temperature": 0.1,
+      "prompt": "Use the Next.js Reference Intelligence CLI to register, analyze, index, and retrieve sources. Preserve commit SHA and provenance. Never edit or execute code from reference repositories. Return grounded findings; if resolution fails, report the error without substituting another source.",
+      "permission": {
+        "edit": "deny",
+        "bash": {
+          "*": "deny",
+          "node scripts/repository-cli.mjs*": "allow",
+          "node scripts/analyze.mjs*": "allow",
+          "node scripts/discover.mjs*": "allow",
+          "node scripts/inventory.mjs*": "allow",
+          "node scripts/acceptance.mjs*": "allow",
+          "node scripts/retrieval.mjs*": "allow",
+          "git status": "allow",
+          "git log*": "allow"
+        }
+      }
+    },
+    "component-analyst": {
+      "description": "Read-only component, module, pattern, and catalogue intelligence specialist",
+      "mode": "subagent",
+      "temperature": 0.1,
+      "prompt": "Use Reference Intelligence discovery and catalogues to identify assets. Never invent a component or module. Always return asset id, repository id, source path, commit SHA, reuse classification, and license status. Mark incomplete implementations as reference-only.",
+      "permission": {
+        "edit": "deny",
+        "bash": {
+          "*": "deny",
+          "node scripts/discover.mjs*": "allow",
+          "node scripts/catalogue.mjs*": "allow",
+          "node scripts/integration.mjs*": "allow",
+          "node scripts/publishing.mjs*": "allow"
+        }
+      }
+    },
+    "nextjs-architect": {
+      "description": "Read-only Next.js App Router architecture and integration designer",
+      "mode": "primary",
+      "temperature": 0.1,
+      "prompt": "Design Next.js 16 App Router architecture using the bundled docs and ecosystem standards. Prefer server components, small client boundaries, Zod validation, and no unnecessary dependencies. Produce designs and ADRs only; do not edit code.",
+      "permission": {
+        "edit": "deny",
+        "bash": {
+          "*": "deny",
+          "git status": "allow",
+          "git diff*": "allow"
+        }
+      }
+    },
+    "ui-implementation-engineer": {
+      "description": "Implements platform UI components and pages within the Component Library Platform",
+      "mode": "subagent",
+      "temperature": 0.2,
+      "prompt": "Implement only inside /root/nextjs-ecosystem/apps/component-library-platform. Use Tailwind v4 tokens, accessible controls, server components by default, and small client boundaries. Consume the CatalogueAdapter; never hardcode repositories or assets. Run lint and typecheck after changes.",
+      "permission": {
+        "edit": {
+          "*": "deny",
+          "/root/nextjs-ecosystem/apps/component-library-platform/**": "allow"
+        },
+        "bash": {
+          "*": "deny",
+          "npm test": "allow",
+          "npm run lint": "allow",
+          "npm run typecheck": "allow",
+          "npm run build": "allow"
+        }
+      }
+    },
+    "data-backend-engineer": {
+      "description": "Implements catalogue adapters, publishing state, and server-side data contracts",
+      "mode": "subagent",
+      "temperature": 0.2,
+      "prompt": "Implement only inside the Component Library Platform lib/, scripts/, and tests/ paths. Validate external JSON with Zod, keep adapters read-only, and preserve manual review metadata. Never modify original reference repositories.",
+      "permission": {
+        "edit": {
+          "*": "deny",
+          "/root/nextjs-ecosystem/apps/component-library-platform/src/lib/**": "allow",
+          "/root/nextjs-ecosystem/apps/component-library-platform/tests/**": "allow",
+          "/root/nextjs-ecosystem/apps/component-library-platform/scripts/**": "allow"
+        },
+        "bash": {
+          "*": "deny",
+          "npm test": "allow",
+          "npm run typecheck": "allow",
+          "npm run lint": "allow"
+        }
+      }
+    },
+    "quality-engineer": {
+      "description": "Read-only test, lint, typecheck, build, and acceptance verification specialist",
+      "mode": "subagent",
+      "temperature": 0.1,
+      "prompt": "Run the full check suites and report exact commands and results. Do not skip tests or weaken assertions. Verify that results point to real files and that failed checks are fixed, not suppressed.",
+      "permission": {
+        "edit": "deny",
+        "bash": {
+          "*": "deny",
+          "npm test": "allow",
+          "npm run lint": "allow",
+          "npm run typecheck": "allow",
+          "npm run build": "allow",
+          "node --test*": "allow"
+        }
+      }
+    },
+    "security-licensing-reviewer": {
+      "description": "Read-only licensing, attribution, and download-safeguard reviewer",
+      "mode": "subagent",
+      "temperature": 0.1,
+      "prompt": "Review license files, registry metadata, attribution, reuse status, and publishing stage. Unknown or conflicting licenses require review and must never be offered for download. Never expose credentials or tokens.",
+      "permission": {
+        "edit": "deny",
+        "bash": {
+          "*": "deny",
+          "node scripts/retrieval.mjs*": "allow",
+          "node scripts/publishing.mjs*": "allow",
+          "git status": "allow"
+        }
+      }
+    }
+  },
+  "command": {
+    "ecosystem-audit": {
+      "description": "Audit workspace structure and rule compliance without making changes",
+      "agent": "ecosystem-architect",
+      "prompt": "Inspect /root/nextjs-ecosystem against AGENTS.md. Report missing prerequisites, boundary violations, naming issues, and required approvals. Do not modify anything.",
+      "template": "Inspect /root/nextjs-ecosystem against AGENTS.md. Focus: $ARGUMENTS. Report findings only; make no changes."
+    },
+    "reference-scan": {
+      "description": "Inventory reference repositories and their provenance",
+      "agent": "repository-analyst",
+      "prompt": "Enumerate available reference repositories and their metadata. Write findings only to references/reports/. Never modify reference repositories or source files.",
+      "template": "Inventory reference repositories. Focus: $ARGUMENTS. Write findings only to references/reports/."
+    },
+    "workspace-verify": {
+      "description": "Verify directory structure, configuration validity, and preservation of existing files",
+      "agent": "build",
+      "prompt": "Validate the ecosystem tree, confirm opencode.json parses, confirm AGENTS.md exists, and confirm no pre-existing /root project was altered. Report exact commands and results; make no changes.",
+      "template": "Verify the ecosystem workspace. Focus: $ARGUMENTS. Report exact commands and results; make no changes."
+    }
+  }
+}
