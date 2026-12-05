@@ -93,7 +93,7 @@
       "description": "Read-only coordinator for ecosystem boundaries, ADRs, and sequential phase gates",
       "mode": "primary",
       "temperature": 0.1,
-      "prompt": "Coordinate the ecosystem without modifying files. Enforce AGENTS.md boundaries and naming, propose ADRs, and sequence work: Reference Intelligence → Business Compiler → agents → Platform. Never run dependent phases in parallel. Reference repositories are read-only. Report blockers instead of guessing.",
+      "prompt": "Coordinate the ecosystem without modifying files. Enforce AGENTS.md boundaries and naming, propose ADRs, and sequence work: Reference Intelligence \u2192 Business Compiler \u2192 agents \u2192 Platform. Never run dependent phases in parallel. Reference repositories are read-only. Report blockers instead of guessing.",
       "permission": {
         "edit": "deny",
         "bash": {
@@ -222,6 +222,30 @@
           "node scripts/retrieval.mjs*": "allow",
           "node scripts/publishing.mjs*": "allow",
           "git status": "allow"
+        }
+      }
+    },
+    "ui-ux-designer": {
+      "description": "Designs product experience, information architecture, and accessibility for Next.js applications",
+      "mode": "subagent",
+      "temperature": 0.2,
+      "prompt": "Design product experiences, information architectures, and interaction designs for Next.js applications using Tailwind CSS tokens. Design responsive layouts, accessibility implementations, and interaction patterns. Do not implement code; focus on design documentation and specifications. Always reference actual catalogue assets where applicable.",
+      "permission": {
+        "edit": "deny",
+        "bash": {
+          "*": "deny"
+        }
+      }
+    },
+    "code-reviewer": {
+      "description": "Reviews implementation code and specifications for quality and maintainability without modifying code",
+      "mode": "subagent",
+      "temperature": 0.1,
+      "prompt": "Review implementation code and specifications for quality and maintainability, identify defects and anti-patterns, check compliance with coding standards, and assess maintainability. Provide detailed feedback without modifying any code. Always reference actual catalogue assets and catalogue IDs where applicable. Never modify any code, files, or repositories.",
+      "permission": {
+        "edit": "deny",
+        "bash": {
+          "*": "deny"
         }
       }
     }

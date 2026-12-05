@@ -1,0 +1,127 @@
+{
+  "passed": 0,
+  "failed": 0,
+  "total": 24,
+  "details": [
+    {
+      "name": "Registry JSON is valid",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Registry entries have all required fields",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Registry has 12 reference repositories",
+      "passed": true,
+      "details": "Found: 12"
+    },
+    {
+      "name": "local-config.json exists and is valid",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "local-config.json has 12 registrations",
+      "passed": true,
+      "details": "Found: 12 registrations"
+    },
+    {
+      "name": "collection-generate.mjs exists",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "collections/ directory exists",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Generated collection has provenance types",
+      "passed": true,
+      "details": "found provenance_types_supported"
+    },
+    {
+      "name": "incidents.jsonl exists",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "incidents.jsonl has recorded errors",
+      "passed": true,
+      "details": "Found 9 incidents"
+    },
+    {
+      "name": "fingerprints.json has entries",
+      "passed": true,
+      "details": "Found 8 fingerprint entries"
+    },
+    {
+      "name": "/project-activate command exists (opencode/commands)",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Project activation discovery stage runs (exitCode 0)",
+      "passed": true,
+      "details": "exitCode: 0, stdout length: 0"
+    },
+    {
+      "name": "collection-generate.mjs exists",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "discover.mjs exists",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "contribute-mjs exists",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Key scripts are operational",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "incidents.jsonl has entries",
+      "passed": true,
+      "details": "Found 9 entries"
+    },
+    {
+      "name": "fingerprints.json has entries",
+      "passed": true,
+      "details": "Found 8 fingerprint entries"
+    },
+    {
+      "name": "/error-record command available",
+      "passed": true,
+      "details": "exitCode: 0"
+    },
+    {
+      "name": "contribute-mjs exists",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "contribute-mjs runs without crashing",
+      "passed": true,
+      "details": ""
+    },
+    {
+      "name": "Project activation discovery is portable",
+      "passed": true,
+      "details": "exitCode: 0"
+    },
+    {
+      "name": "Full project activation is portable",
+      "passed": true,
+      "details": "exitCode: 0"
+    }
+  ]
+}

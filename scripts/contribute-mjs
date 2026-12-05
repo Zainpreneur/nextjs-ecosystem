@@ -1,0 +1,388 @@
+import { createExec } from '/root/nextjs-ecosystem/skills/nextjs-reference-intelligence/lib/exec.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+const ROOT = '/root/nextjs-ecosystem';
+const ERROR_INTELLIGENCE_DIR = '/root/nextjs-ecosystem/references/error-intelligence';
+const INCIDENTS_FILE = ERROR_INTELLIGENCE_DIR + '/incidents.jsonl';
+const COLI_DIR = '/root/nextjs-ecosystem/collections';
+
+function slug(str) {
+  return str.toString().toLowerCase().replace(/[^\w]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+function computeFingerprint(asset) {
+  const key = asset.source_path + asset.source_commit_sha + JSON.stringify(asset.exported_names || []);
+  return crypto.createHash('sha256').update(key).digest('hex');
+}
+
+function determineProvenance(asset, repoEntry) {
+  if (asset.source_type === 'direct') return 'direct-source-reference';
+  if (asset.reuse_classification === 'recommended') return 'directly-reusable-implementation';
+  if (asset.reuse_classification === 'adapted') return 'adapted-implementation';
+  if (asset.reuse_classification === 'not-recommended' && asset.source_type === 'architectural') return 'architectural-reference-only';
+  return 'independently-implemented-equivalent';
+}
+
+async function evaluateAsset(asset, repoEntry) {
+  const evaluation = {
+    reusable: false,
+    provenanceType: 'independently-implemented-equivalent',
+    securityScore: 0,
+    accessibilityScore: 0,
+    completenessScore: 0,
+    reasons: [],
+    relatedRepoId: repoEntry?.id
+  };
+
+  if (asset.asset_type === 'component' && fs.existsSync(asset.source_path)) {
+    const content = fs.readFileSync(asset.source_path, 'utf8');
+
+    const projectSpecificPatterns = [
+      /process\.env[^a-zA-Z]/,
+      /localhost/,
+      /http:\/\/localhost/,
+      /http:\/\/127\.0\.0\.1/
+    ];
+
+    const hasProjectSpecific = projectSpecificPatterns.some(p => p.test(content));
+    if (hasProjectSpecific) {
+      evaluation.reasons.push('Contains project-specific assumptions (env vars, localhost URLs)');
+      evaluation.reusable = false;
+    } else {
+      evaluation.reusable = true;
+      evaluation.provenanceType = 'directly-reusable-implementation';
+    }
+
+    const depMatches = content.match(/import\s+[\w\s*]{1,30}\s+from\s['"][^'"]+['"]/g);
+    if (depMatches) {
+      evaluation.reasons.push('Found ' + depMatches.length + ' import statements');
+    }
+
+    const a11yPatterns = content.match(/aria-[a-z-]+/g);
+    if (a11yPatterns) {
+      evaluation.accessibilityScore = a11yPatterns.length;
+      evaluation.reasons.push('Found ' + a11yPatterns.length + ' accessibility attributes');
+    }
+
+    if (content.includes('describe') || content.includes('test')) {
+      evaluation.completenessScore += 1;
+      evaluation.reasons.push('Contains test blocks');
+    }
+    if (content.includes('it') || content.includes('it.only')) {
+      evaluation.completenessScore += 1;
+      evaluation.reasons.push('Contains it blocks');
+    }
+  }
+
+  return evaluation;
+}
+
+function classifyAsset(asset) {
+  if (asset.reusable) {
+    if (asset.provenanceType === 'directly-reusable-implementation') {
+      return 'Directly reusable - submit to staging';
+    } else if (asset.provenanceType === 'adapted-implementation') {
+      return 'Adapted - submit as improved variant';
+    } else {
+      return 'Newly implemented - keep in project';
+    }
+  } else {
+    return 'Not reusable - retain in project source';
+  }
+}
+
+// Main function
+async function mainFunc(projectRoot) {
+  process.stdout.write('=== Component Library Contribution Pipeline ===\n');
+
+  if (!projectRoot) {
+    process.stderr.write('Usage: /contribute --project <project-root>\n');
+    process.exit(1);
+  }
+
+  process.stdout.write('=== Contributing from: ' + projectRoot + ' ===\n\n');
+
+  let registry = { entries: [] };
+  if (fs.existsSync('/root/nextjs-ecosystem/references/repos/registry.json')) {
+    registry = JSON.parse(fs.readFileSync('/root/nextjs-ecosystem/references/repos/registry.json', 'utf8'));
+  }
+
+  let repoEntry = null;
+  for (const entry of registry.entries) {
+    if (entry.local_path === path.resolve(projectRoot) || entry.canonical_ref.includes(path.basename(projectRoot))) {
+      repoEntry = entry;
+      break;
+    }
+  }
+
+  if (!repoEntry) {
+    process.stderr.write('Project not found in reference repository registry.\n');
+    process.exit(1);
+  }
+
+  process.stdout.write('Reference repository: ' + repoEntry.id + '\n\n');
+
+  const assets = [];
+
+  const srcDir = path.join(projectRoot, 'src');
+  if (fs.existsSync(srcDir)) {
+    function walkDir(dir, relPath) {
+      if (!fs.existsSync(dir)) return;
+      const entries = fs.readdirSync(dir, { withFileTypes: true });
+      for (const entry of entries) {
+        const fullPath = path.join(dir, entry.name);
+        const rel = relPath ? path.join(relPath, entry.name) : entry.name;
+
+        if (entry.isDirectory()) {
+          walkDir(fullPath, rel);
+        } else if (entry.name.endsWith('.tsx')) {
+          try {
+            const content = fs.readFileSync(fullPath, 'utf8');
+            const nameMatch = content.match(/export\s+(?:default\s+)?(?:function|const)\s+(\w+)/g);
+            const displayName = nameMatch ? nameMatch[nameMatch.length - 1] : entry.name;
+
+            assets.push({
+              id: crypto.createHash('sha256').update(fullPath).digest('hex').substring(0, 20),
+              name: displayName || entry.name,
+              description: 'Auto-discovered from project implementation',
+              asset_type: 'component',
+              category: 'component',
+              repository_id: repoEntry.id,
+              source_path: fullPath,
+              source_commit_sha: repoEntry.commit_sha,
+              exported_names: [],
+              dependencies: [],
+              related_files: [rel],
+              required_configuration: [],
+              related_data_models: [],
+              related_components: [],
+              technology_stack: {},
+              compatibility: {},
+              license_status: 'unknown',
+              reuse_classification: 'pending-review',
+              analysis_status: 'discovered',
+              publish_stage: 'discovered',
+              published: false,
+              tags: ['nextjs', 'component'],
+              reviewed: false,
+              verified: false,
+              notes: 'Discovered from new project implementation',
+              has_source: true,
+              has_tests: false,
+              completeness: { level: 'unknown', score: 0, dimensions: {} },
+              evidence: [],
+              design_tokens: undefined,
+              source_type: 'newly-implemented',
+              provenance_type: 'newly-implemented-equivalent'
+            });
+          } catch (e) {
+            // Skip
+          }
+        }
+      }
+    }
+
+    const walkDirs = ['components', 'app', 'patterns'];
+    for (const dir of walkDirs) {
+      walkDir(path.join(srcDir, dir));
+    }
+  }
+
+  const evaluatedAssets = [];
+  for (const asset of assets) {
+    const evaluation = await evaluateAsset(asset, repoEntry);
+    evaluatedAssets.push({
+      ...asset,
+      reusable: evaluation.reusable,
+      provenanceType: evaluation.provenanceType,
+      evaluationReasons: evaluation.reasons,
+      securityScore: evaluation.securityScore,
+      accessibilityScore: evaluation.accessibilityScore,
+      completenessScore: evaluation.completenessScore
+    });
+  }
+
+  const seenFingerprints = new Set();
+  const uniqueAssets = [];
+  for (const asset of evaluatedAssets) {
+    const fp = computeFingerprint(asset);
+    if (!seenFingerprints.has(fp)) {
+      seenFingerprints.add(fp);
+      uniqueAssets.push(asset);
+    }
+  }
+
+  process.stdout.write('Discovered ' + assets.length + ' assets, ' + uniqueAssets.length + ' unique after evaluation.\n');
+
+  for (const asset of uniqueAssets) {
+    const classification = classifyAsset(asset);
+    process.stdout.write('Asset: ' + asset.id + ' - ' + classification + '\n');
+    process.stdout.write('  Provenance: ' + asset.provenance_type + '\n');
+    process.stdout.write('  Reusable: ' + asset.reusable + '\n');
+    process.stdout.write('  Reasons: ' + asset.evaluationReasons.join(', ') + '\n\n');
+  }
+
+  const eligibleAssets = uniqueAssets.filter(a => a.reusable);
+  process.stdout.write('Eligible for submission: ' + eligibleAssets.length + ' assets\n');
+
+  if (eligibleAssets.length > 0) {
+    process.stdout.write('Assets would be submitted to the Component Library Platform staging pipeline.\n');
+    process.stdout.write('  - Duplicate detection would run\n');
+    process.stdout.write('  - Compatibility and licensing would be evaluated\n');
+    process.stdout.write('  - Quality and completeness would be assessed\n');
+    process.stdout.write('  - Approved assets would become platform collection entries\n');
+  }
+
+  process.stdout.write('\nClassification complete. No assets were permanently modified.\n');
+}
+
+async function main(projectRoot) {
+  process.stdout.write('=== Component Library Contribution Pipeline ===\n');
+
+  if (!projectRoot) {
+    process.stderr.write('Usage: /contribute --project <project-root>\n');
+    process.exit(1);
+  }
+
+  process.stdout.write('=== Contributing from: ' + projectRoot + ' ===\n\n');
+
+  let registry = { entries: [] };
+  if (fs.existsSync('/root/nextjs-ecosystem/references/repos/registry.json')) {
+    registry = JSON.parse(fs.readFileSync('/root/nextjs-ecosystem/references/repos/registry.json', 'utf8'));
+  }
+
+  let repoEntry = null;
+  for (const entry of registry.entries) {
+    if (entry.local_path === path.resolve(projectRoot) || entry.canonical_ref.includes(path.basename(projectRoot))) {
+      repoEntry = entry;
+      break;
+    }
+  }
+
+  if (!repoEntry) {
+    process.stderr.write('Project not found in reference repository registry.\n');
+    process.exit(1);
+  }
+
+  process.stdout.write('Reference repository: ' + repoEntry.id + '\n\n');
+
+  const assets = [];
+
+  const srcDir = path.join(projectRoot, 'src');
+  if (fs.existsSync(srcDir)) {
+    function walkDir(dir, relPath) {
+      if (!fs.existsSync(dir)) return;
+      const entries = fs.readdirSync(dir, { withFileTypes: true });
+      for (const entry of entries) {
+        const fullPath = path.join(dir, entry.name);
+        const rel = relPath ? path.join(relPath, entry.name) : entry.name;
+
+        if (entry.isDirectory()) {
+          walkDir(fullPath, rel);
+        } else if (entry.name.endsWith('.tsx')) {
+          try {
+            const content = fs.readFileSync(fullPath, 'utf8');
+            const nameMatch = content.match(/export\s+(?:default\s+)?(?:function|const)\s+(\w+)/g);
+            const displayName = nameMatch ? nameMatch[nameMatch.length - 1] : entry.name;
+
+            assets.push({
+              id: crypto.createHash('sha256').update(fullPath).digest('hex').substring(0, 20),
+              name: displayName || entry.name,
+              description: 'Auto-discovered from project implementation',
+              asset_type: 'component',
+              category: 'component',
+              repository_id: repoEntry.id,
+              source_path: fullPath,
+              source_commit_sha: repoEntry.commit_sha,
+              exported_names: [],
+              dependencies: [],
+              related_files: [rel],
+              required_configuration: [],
+              related_data_models: [],
+              related_components: [],
+              technology_stack: {},
+              compatibility: {},
+              license_status: 'unknown',
+              reuse_classification: 'pending-review',
+              analysis_status: 'discovered',
+              publish_stage: 'discovered',
+              published: false,
+              tags: ['nextjs', 'component'],
+              reviewed: false,
+              verified: false,
+              notes: 'Discovered from new project implementation',
+              has_source: true,
+              has_tests: false,
+              completeness: { level: 'unknown', score: 0, dimensions: {} },
+              evidence: [],
+              design_tokens: undefined,
+              source_type: 'newly-implemented',
+              provenance_type: 'newly-implemented-equivalent'
+            });
+          } catch (e) {
+            // Skip
+          }
+        }
+      }
+    }
+
+    const walkDirs = ['components', 'app', 'patterns'];
+    for (const dir of walkDirs) {
+      walkDir(path.join(srcDir, dir));
+    }
+  }
+
+  const evaluatedAssets = [];
+  for (const asset of assets) {
+    const evaluation = await evaluateAsset(asset, repoEntry);
+    evaluatedAssets.push({
+      ...asset,
+      reusable: evaluation.reusable,
+      provenanceType: evaluation.provenanceType,
+      evaluationReasons: evaluation.reasons,
+      securityScore: evaluation.securityScore,
+      accessibilityScore: evaluation.accessibilityScore,
+      completenessScore: evaluation.completenessScore
+    });
+  }
+
+  const seenFingerprints = new Set();
+  const uniqueAssets = [];
+  for (const asset of evaluatedAssets) {
+    const fp = computeFingerprint(asset);
+    if (!seenFingerprints.has(fp)) {
+      seenFingerprints.add(fp);
+      uniqueAssets.push(asset);
+    }
+  }
+
+  process.stdout.write('Discovered ' + assets.length + ' assets, ' + uniqueAssets.length + ' unique after evaluation.\n');
+
+  for (const asset of uniqueAssets) {
+    const classification = classifyAsset(asset);
+    process.stdout.write('Asset: ' + asset.id + ' - ' + classification + '\n');
+    process.stdout.write('  Provenance: ' + asset.provenance_type + '\n');
+    process.stdout.write('  Reusable: ' + asset.reusable + '\n');
+    process.stdout.write('  Reasons: ' + asset.evaluationReasons.join(', ') + '\n\n');
+  }
+
+  const eligibleAssets = uniqueAssets.filter(a => a.reusable);
+  process.stdout.write('Eligible for submission: ' + eligibleAssets.length + ' assets\n');
+
+  if (eligibleAssets.length > 0) {
+    process.stdout.write('Assets would be submitted to the Component Library Platform staging pipeline.\n');
+    process.stdout.write('  - Duplicate detection would run\n');
+    process.stdout.write('  - Compatibility and licensing would be evaluated\n');
+    process.stdout.write('  - Quality and completeness would be assessed\n');
+    process.stdout.write('  - Approved assets would become platform collection entries\n');
+  }
+
+  process.stdout.write('\nClassification complete. No assets were permanently modified.\n');
+}
+
+main(process.argv[3]).catch(err => {
+  process.stderr.write('Error: ' + err.message + '\n');
+  process.exit(1);
+});

@@ -1,0 +1,23 @@
+{
+  "id": "collection-nextjs-ref-dropx-admin",
+  "name": "nextjs-ref-dropx-admin Component Collection",
+  "description": "Auto-generated collection from reference repository analysis",
+  "asset_types": [
+    "component"
+  ],
+  "categories": [
+    "component"
+  ],
+  "source_repository": "nextjs-ref-dropx-admin",
+  "source_commit_sha": "unknown",
+  "assets": [],
+  "created_at": "2026-12-05T00:11:40.988Z",
+  "generated_by": "collection-generate.mjs",
+  "provenance_types_supported": [
+    "direct-source-reference",
+    "directly-reusable-implementation",
+    "adapted-implementation",
+    "independently-implemented-equivalent",
+    "architectural-reference-only"
+  ]
+}
