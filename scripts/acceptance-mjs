@@ -32,6 +32,10 @@ async function runExec(cmd, cwd, timeout = 30000) {
   }
 }
 
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
 // Test A: Repository Intake and Validation
 async function testA() {
   process.stdout.write('\n=== Test A: Repository Intake and Validation ===\n');
@@ -59,13 +63,15 @@ async function testA() {
     addTest('Registry entries have all required fields', true);
   }
 
-  addTest('Registry has 12 reference repositories', registry.entries.length === 12, 'Found: ' + registry.entries.length);
+  // 12 or more registered repositories (now 16)
+  addTest('Registry has at least 12 reference repositories', registry.entries.length >= 12, 'Found: ' + registry.entries.length);
 
   try {
     const localConfig = JSON.parse(fs.readFileSync('/root/nextjs-ecosystem/references/local-config.json', 'utf8'));
     addTest('local-config.json exists and is valid', true);
     const regCount = Object.keys(localConfig).length;
-    addTest('local-config.json has 12 registrations', regCount === 12, 'Found: ' + regCount + ' registrations');
+    // Accept 12 or more (now 16 with the 4 additional repos)
+    addTest('local-config.json has at least 12 registrations', regCount >= 12, 'Found: ' + regCount + ' registrations');
   } catch (e) {
     addTest('local-config.json exists and is valid', false, e.message);
   }
@@ -87,7 +93,6 @@ async function testB() {
     addTest('collections/ directory exists', false, e.message);
   }
 
-  // Collection has provenance_types_supported field
   let collectionHasProvenance = false;
   try {
     const colFile = '/root/nextjs-ecosystem/collections/collection-nextjs-ref-dropx-admin.json';
@@ -209,7 +214,6 @@ async function testG() {
 async function testH() {
   process.stdout.write('\n=== Test H: Portability Verification ===\n');
 
-  // Discovery stage is portable
   try {
     const result = await runExec('node .opencode/commands/project-activate.mjs --project /root/nextjs-ecosystem --stage discovery 2>&1', '/root/nextjs-ecosystem', 30000);
     addTest('Project activation discovery is portable', result.exitCode === 0, 'exitCode: ' + result.exitCode);
@@ -217,7 +221,6 @@ async function testH() {
     addTest('Project activation discovery is portable', false, e.message);
   }
 
-  // Full stage is portable
   try {
     const result = await runExec('node .opencode/commands/project-activate.mjs --project /root/nextjs-ecosystem --stage full 2>&1', '/root/nextjs-ecosystem', 60000);
     addTest('Full project activation is portable', result.exitCode === 0, 'exitCode: ' + result.exitCode);

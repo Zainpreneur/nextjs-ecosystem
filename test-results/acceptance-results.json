@@ -14,9 +14,9 @@
       "details": ""
     },
     {
-      "name": "Registry has 12 reference repositories",
+      "name": "Registry has at least 12 reference repositories",
       "passed": true,
-      "details": "Found: 12"
+      "details": "Found: 16"
     },
     {
       "name": "local-config.json exists and is valid",
@@ -24,9 +24,9 @@
       "details": ""
     },
     {
-      "name": "local-config.json has 12 registrations",
+      "name": "local-config.json has at least 12 registrations",
       "passed": true,
-      "details": "Found: 12 registrations"
+      "details": "Found: 16 registrations"
     },
     {
       "name": "collection-generate.mjs exists",
